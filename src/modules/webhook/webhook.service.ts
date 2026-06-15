@@ -11,6 +11,7 @@ import { createLogger } from '../../common/services/logger.service';
 import { QUEUE_NAMES } from '../queue/queue-names';
 import { generateIdempotencyKey, generateDeliveryId } from './utils/idempotency.util';
 import { HookManager } from '../../core/hooks';
+import { BadRequestException } from '@nestjs/common';
 
 export interface WebhookPayload {
   event: string;
@@ -50,6 +51,8 @@ export class WebhookService {
   }
 
   async create(sessionId: string, dto: CreateWebhookDto): Promise<Webhook> {
+    this.validateWebhookUrl(dto.url);
+
     const webhook = this.webhookRepository.create({
       sessionId,
       url: dto.url,
@@ -86,7 +89,10 @@ export class WebhookService {
   async update(id: string, dto: UpdateWebhookDto): Promise<Webhook> {
     const webhook = await this.findOne(id);
 
-    if (dto.url !== undefined) webhook.url = dto.url;
+    if (dto.url !== undefined) {
+      this.validateWebhookUrl(dto.url);
+      webhook.url = dto.url;
+    }
     if (dto.events !== undefined) webhook.events = dto.events;
     if (dto.secret !== undefined) webhook.secret = dto.secret;
     if (dto.headers !== undefined) webhook.headers = dto.headers;
@@ -361,5 +367,50 @@ export class WebhookService {
 
   private delay(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Block webhook URLs targeting internal/private networks (SSRF protection).
+   */
+  private validateWebhookUrl(url: string): void {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new BadRequestException('Invalid webhook URL');
+    }
+
+    const hostname = parsed.hostname.toLowerCase();
+
+    // Block well-known internal hostnames
+    if (
+      hostname === 'localhost' ||
+      hostname === '0.0.0.0' ||
+      hostname.endsWith('.local') ||
+      hostname.endsWith('.internal')
+    ) {
+      throw new BadRequestException('Webhook URL must not target internal addresses');
+    }
+
+    // Block private/reserved IPv4 ranges and metadata endpoints
+    const ipv4 = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (ipv4) {
+      const [, a, b] = ipv4.map(Number);
+      if (
+        a === 10 ||
+        a === 127 ||
+        a === 0 ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        (a === 169 && b === 254)
+      ) {
+        throw new BadRequestException('Webhook URL must not target private or reserved IP ranges');
+      }
+    }
+
+    // Block IPv6 loopback
+    if (hostname === '::1' || hostname === '[::1]') {
+      throw new BadRequestException('Webhook URL must not target internal addresses');
+    }
   }
 }

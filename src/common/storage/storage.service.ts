@@ -246,13 +246,22 @@ export class StorageService {
     return files;
   }
 
+  private safePath(filePath: string): string {
+    const resolved = path.resolve(this.localPath, filePath);
+    const root = path.resolve(this.localPath);
+    if (!resolved.startsWith(root + path.sep) && resolved !== root) {
+      throw new Error('Path traversal detected');
+    }
+    return resolved;
+  }
+
   private getLocalFile(filePath: string): Promise<Buffer> {
-    const fullPath = path.join(this.localPath, filePath);
+    const fullPath = this.safePath(filePath);
     return Promise.resolve(fs.readFileSync(fullPath));
   }
 
   private putLocalFile(filePath: string, data: Buffer): Promise<void> {
-    const fullPath = path.join(this.localPath, filePath);
+    const fullPath = this.safePath(filePath);
     const dir = path.dirname(fullPath);
 
     if (!fs.existsSync(dir)) {
