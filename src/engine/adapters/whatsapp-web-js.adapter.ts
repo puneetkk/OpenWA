@@ -167,7 +167,9 @@ export class WhatsAppWebJsAdapter extends EventEmitter implements IWhatsAppEngin
               };
             }
           } catch (error) {
-            this.logger.error('Error downloading media', String(error));
+            const errorMsg = error instanceof Error ? error.message : String(error);
+            this.logger.error('Error downloading media', errorMsg);
+            incomingMessage.mediaError = errorMsg;
           }
         }
 
@@ -180,7 +182,9 @@ export class WhatsAppWebJsAdapter extends EventEmitter implements IWhatsAppEngin
               body: quoted.body,
             };
           } catch (error) {
-            this.logger.error('Error getting quoted message', String(error));
+            const errorMsg = error instanceof Error ? error.message : String(error);
+            this.logger.error('Error getting quoted message', errorMsg);
+            incomingMessage.quotedMessageError = errorMsg;
           }
         }
 

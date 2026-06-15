@@ -1,4 +1,4 @@
-import { Controller, Post, Headers, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Headers, HttpCode, HttpStatus, InternalServerErrorException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { createLogger } from '../../common/services/logger.service';
@@ -16,6 +16,7 @@ export class AuthValidateController {
   @ApiHeader({ name: 'X-API-Key', description: 'API key to validate' })
   @ApiResponse({ status: 200, description: 'API key is valid' })
   @ApiResponse({ status: 401, description: 'Invalid or missing API key' })
+  @ApiResponse({ status: 500, description: 'Internal validation error' })
   async validate(@Headers('x-api-key') apiKey?: string): Promise<{ valid: boolean; role?: string }> {
     if (!apiKey) {
       return { valid: false };
@@ -28,8 +29,11 @@ export class AuthValidateController {
       }
       return { valid: false };
     } catch (error) {
-      this.logger.warn('API key validation error', { error: error instanceof Error ? error.message : String(error) });
-      return { valid: false };
+      this.logger.error(
+        'API key validation failed due to internal error',
+        error instanceof Error ? error.message : String(error),
+      );
+      throw new InternalServerErrorException('API key validation failed due to an internal error');
     }
   }
 }

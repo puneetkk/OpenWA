@@ -57,6 +57,7 @@ export class EngineFactory implements OnModuleInit {
         error instanceof Error ? error.message : String(error),
         { action: 'engine_enable_failed' },
       );
+      throw error;
     }
   }
 

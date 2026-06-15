@@ -37,10 +37,12 @@ export interface IncomingMessage {
     filename?: string;
     data?: string; // base64
   };
+  mediaError?: string;
   quotedMessage?: {
     id: string;
     body: string;
   };
+  quotedMessageError?: string;
 }
 
 export interface Contact {
