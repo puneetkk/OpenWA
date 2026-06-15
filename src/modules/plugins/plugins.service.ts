@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { PluginLoaderService, PluginStatus } from '../../core/plugins';
 import { PluginDto } from './dto/plugin.dto';
 
@@ -67,10 +67,9 @@ export class PluginsService {
       await this.pluginLoader.enablePlugin(id);
       return { success: true, message: `Plugin ${id} enabled successfully` };
     } catch (error) {
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : String(error),
-      };
+      throw new InternalServerErrorException(
+        `Failed to enable plugin ${id}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -89,10 +88,9 @@ export class PluginsService {
       await this.pluginLoader.disablePlugin(id);
       return { success: true, message: `Plugin ${id} disabled successfully` };
     } catch (error) {
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : String(error),
-      };
+      throw new InternalServerErrorException(
+        `Failed to disable plugin ${id}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -107,10 +105,9 @@ export class PluginsService {
       this.pluginLoader.updatePluginConfig(id, config);
       return { success: true, message: `Plugin ${id} configuration updated` };
     } catch (error) {
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : String(error),
-      };
+      throw new InternalServerErrorException(
+        `Failed to update plugin ${id} config: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 

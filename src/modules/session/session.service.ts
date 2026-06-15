@@ -73,11 +73,19 @@ export class SessionService implements OnModuleDestroy, OnModuleInit {
   async onModuleDestroy(): Promise<void> {
     // Clean up all engines on shutdown
     for (const [sessionId, engine] of this.engines) {
-      this.logger.log(`Destroying engine for session ${sessionId}`, {
-        sessionId,
-        action: 'shutdown',
-      });
-      await engine.destroy();
+      try {
+        this.logger.log(`Destroying engine for session ${sessionId}`, {
+          sessionId,
+          action: 'shutdown',
+        });
+        await engine.destroy();
+      } catch (error) {
+        this.logger.error(
+          `Failed to destroy engine for session ${sessionId}`,
+          error instanceof Error ? error.message : String(error),
+          { sessionId, action: 'shutdown_error' },
+        );
+      }
     }
     this.engines.clear();
 

@@ -82,10 +82,18 @@ export class StorageService {
           this.s3Available = true;
           this.logger.log(`Created S3 bucket '${this.s3Bucket}'`);
         } catch (createError) {
-          this.logger.error('Failed to create S3 bucket', String(createError));
+          this.s3Available = false;
+          this.logger.error(
+            `Failed to create S3 bucket '${this.s3Bucket}' — S3 storage will be unavailable`,
+            String(createError),
+          );
         }
       } else {
-        this.logger.error('S3 bucket check failed', String(error));
+        this.s3Available = false;
+        this.logger.error(
+          `S3 bucket check failed for '${this.s3Bucket}' — S3 storage will be unavailable`,
+          String(error),
+        );
       }
     }
   }

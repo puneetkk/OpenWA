@@ -1,4 +1,4 @@
-import { Controller, Get, Put, Post, Body } from '@nestjs/common';
+import { Controller, Get, Put, Post, Body, InternalServerErrorException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
@@ -326,12 +326,9 @@ export class InfraController {
         profiles,
       };
     } catch (error) {
-      return {
-        message: `Failed to save configuration: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        saved: false,
-        envPath: '',
-        profiles: [],
-      };
+      throw new InternalServerErrorException(
+        `Failed to save configuration: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
     }
   }
   @Post('restart')
@@ -520,8 +517,16 @@ export class InfraController {
     try {
       // Clear existing data (in correct order due to foreign keys)
       await queryRunner.query('DELETE FROM webhooks');
-      await queryRunner.query('DELETE FROM messages').catch(() => {});
-      await queryRunner.query('DELETE FROM message_batches').catch(() => {});
+      await queryRunner.query('DELETE FROM messages').catch((err: unknown) => {
+        this.logger.debug('Messages table not available for deletion (may not exist yet)', {
+          error: String(err),
+        });
+      });
+      await queryRunner.query('DELETE FROM message_batches').catch((err: unknown) => {
+        this.logger.debug('Message batches table not available for deletion (may not exist yet)', {
+          error: String(err),
+        });
+      });
       await queryRunner.query('DELETE FROM sessions');
 
       // Import sessions first

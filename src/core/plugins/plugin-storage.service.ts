@@ -29,9 +29,11 @@ export class PluginStorageService {
         });
       }
     } catch (error) {
-      this.logger.error('Failed to load plugin registry', String(error), {
+      this.logger.error('Failed to load plugin registry — starting with empty registry', String(error), {
         action: 'registry_load_failed',
+        registryPath: this.registryPath,
       });
+      this.registry = new Map();
     }
   }
 
@@ -45,8 +47,9 @@ export class PluginStorageService {
       const entries = Array.from(this.registry.values());
       fs.writeFileSync(this.registryPath, JSON.stringify(entries, null, 2));
     } catch (error) {
-      this.logger.error('Failed to save plugin registry', String(error), {
+      this.logger.error('Failed to save plugin registry — plugin state may be lost on restart', String(error), {
         action: 'registry_save_failed',
+        registryPath: this.registryPath,
       });
     }
   }
