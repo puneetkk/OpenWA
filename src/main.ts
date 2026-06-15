@@ -104,7 +104,11 @@ async function bootstrap() {
   );
 
   // CORS Configuration (Phase 3 Security Audit)
-  const allowedOrigins = process.env.CORS_ORIGINS?.split(',').map(o => o.trim()) || ['*'];
+  // Default to dashboard origin only; explicitly set CORS_ORIGINS=* to allow all
+  const dashboardPort = process.env.DASHBOARD_PORT || '2886';
+  const defaultOrigins = [`http://localhost:${dashboardPort}`];
+  const corsEnv = process.env.CORS_ORIGINS?.split(',').map(o => o.trim());
+  const allowedOrigins = corsEnv && corsEnv.length > 0 ? corsEnv : defaultOrigins;
   app.enableCors({
     origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
       // Allow requests with no origin (mobile apps, Postman, server-to-server)
@@ -140,30 +144,35 @@ async function bootstrap() {
     }),
   );
 
-  // Swagger documentation
-  const config = new DocumentBuilder()
-    .setTitle('OpenWA API')
-    .setDescription('Open Source WhatsApp API Gateway - Free, Self-Hosted HTTP API')
-    .setVersion('0.1.6')
-    .addApiKey({ type: 'apiKey', name: 'X-API-Key', in: 'header' }, 'X-API-Key')
-    .addTag('sessions', 'WhatsApp session management')
-    .addTag('messages', 'Send and manage messages')
-    .addTag('webhooks', 'Webhook configuration')
-    .addTag('contacts', 'Contact management')
-    .addTag('groups', 'Group management')
-    .addTag('labels', 'Label management (WhatsApp Business)')
-    .addTag('channels', 'Channel/Newsletter management')
-    .addTag('health', 'Health check endpoints')
-    .build();
+  // Swagger documentation - disabled in production unless explicitly enabled
+  const swaggerEnabled = process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true';
+  if (swaggerEnabled) {
+    const config = new DocumentBuilder()
+      .setTitle('OpenWA API')
+      .setDescription('Open Source WhatsApp API Gateway - Free, Self-Hosted HTTP API')
+      .setVersion('0.1.6')
+      .addApiKey({ type: 'apiKey', name: 'X-API-Key', in: 'header' }, 'X-API-Key')
+      .addTag('sessions', 'WhatsApp session management')
+      .addTag('messages', 'Send and manage messages')
+      .addTag('webhooks', 'Webhook configuration')
+      .addTag('contacts', 'Contact management')
+      .addTag('groups', 'Group management')
+      .addTag('labels', 'Label management (WhatsApp Business)')
+      .addTag('channels', 'Channel/Newsletter management')
+      .addTag('health', 'Health check endpoints')
+      .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = process.env.PORT || 2785;
   await app.listen(port);
 
   console.log(`🚀 OpenWA is running on: http://localhost:${port}`);
-  console.log(`📚 Swagger docs: http://localhost:${port}/api/docs`);
+  if (swaggerEnabled) {
+    console.log(`📚 Swagger docs: http://localhost:${port}/api/docs`);
+  }
 }
 
 void bootstrap();

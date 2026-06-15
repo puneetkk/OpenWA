@@ -25,7 +25,9 @@ import { SUBSCRIBABLE_EVENTS, buildRoomName } from './dto/ws-messages.dto';
 
 @WebSocketGateway({
   cors: {
-    origin: '*', // In production, restrict this
+    origin: process.env.CORS_ORIGINS
+      ? process.env.CORS_ORIGINS.split(',').map(o => o.trim())
+      : [`http://localhost:${process.env.DASHBOARD_PORT || '2886'}`],
   },
   namespace: '/events',
 })
