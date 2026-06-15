@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Put, Delete, Param, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
 import { SessionService } from '../session/session.service';
+import { getActiveEngine } from '../../common/utils';
 
 // DTOs
 class CreateGroupDto {
@@ -203,10 +204,6 @@ export class GroupController {
   }
 
   private getEngine(sessionId: string) {
-    const engine = this.sessionService.getEngine(sessionId);
-    if (!engine) {
-      throw new Error('Session is not started');
-    }
-    return engine;
+    return getActiveEngine(this.sessionService, sessionId);
   }
 }

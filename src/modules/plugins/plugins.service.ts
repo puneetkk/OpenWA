@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PluginLoaderService, PluginStatus } from '../../core/plugins';
 import { PluginDto } from './dto/plugin.dto';
+import { findOrThrow } from '../../common/utils';
 
 @Injectable()
 export class PluginsService {
@@ -28,11 +29,7 @@ export class PluginsService {
   }
 
   findOne(id: string): PluginDto {
-    const plugin = this.pluginLoader.getPlugin(id);
-
-    if (!plugin) {
-      throw new NotFoundException(`Plugin ${id} not found`);
-    }
+    const plugin = findOrThrow(this.pluginLoader.getPlugin(id), 'Plugin', id);
 
     return {
       id: plugin.manifest.id,
@@ -53,11 +50,7 @@ export class PluginsService {
   }
 
   async enable(id: string): Promise<{ success: boolean; message: string }> {
-    const plugin = this.pluginLoader.getPlugin(id);
-
-    if (!plugin) {
-      throw new NotFoundException(`Plugin ${id} not found`);
-    }
+    const plugin = findOrThrow(this.pluginLoader.getPlugin(id), 'Plugin', id);
 
     if (plugin.status === PluginStatus.ENABLED) {
       return { success: true, message: `Plugin ${id} is already enabled` };
@@ -75,11 +68,7 @@ export class PluginsService {
   }
 
   async disable(id: string): Promise<{ success: boolean; message: string }> {
-    const plugin = this.pluginLoader.getPlugin(id);
-
-    if (!plugin) {
-      throw new NotFoundException(`Plugin ${id} not found`);
-    }
+    const plugin = findOrThrow(this.pluginLoader.getPlugin(id), 'Plugin', id);
 
     if (plugin.status !== PluginStatus.ENABLED) {
       return { success: true, message: `Plugin ${id} is not enabled` };
@@ -97,11 +86,7 @@ export class PluginsService {
   }
 
   updateConfig(id: string, config: Record<string, unknown>): { success: boolean; message: string } {
-    const plugin = this.pluginLoader.getPlugin(id);
-
-    if (!plugin) {
-      throw new NotFoundException(`Plugin ${id} not found`);
-    }
+    findOrThrow(this.pluginLoader.getPlugin(id), 'Plugin', id);
 
     try {
       this.pluginLoader.updatePluginConfig(id, config);
@@ -115,11 +100,7 @@ export class PluginsService {
   }
 
   async healthCheck(id: string): Promise<{ healthy: boolean; message?: string }> {
-    const plugin = this.pluginLoader.getPlugin(id);
-
-    if (!plugin) {
-      throw new NotFoundException(`Plugin ${id} not found`);
-    }
+    const plugin = findOrThrow(this.pluginLoader.getPlugin(id), 'Plugin', id);
 
     if (!plugin.instance?.healthCheck) {
       return { healthy: true, message: 'Plugin does not implement health check' };

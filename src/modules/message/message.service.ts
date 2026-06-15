@@ -6,6 +6,7 @@ import { SendTextMessageDto, SendMediaMessageDto, MessageResponseDto } from './d
 import { MediaInput } from '../../engine/interfaces/whatsapp-engine.interface';
 import { Message, MessageDirection, MessageStatus } from './entities/message.entity';
 import { HookManager } from '../../core/hooks';
+import { getActiveEngine, sendAndTrack } from '../../common/utils';
 
 export interface GetMessagesOptions {
   chatId?: string;
@@ -86,123 +87,51 @@ export class MessageService {
     const engine = this.getEngine(sessionId);
     const media = this.buildMediaInput(dto);
 
-    // Save message as pending BEFORE sending
     const message = await this.saveOutgoingMessage(sessionId, {
       chatId: dto.chatId,
       body: dto.caption || '',
       type: 'image',
     });
 
-    try {
-      const result = await engine.sendImageMessage(dto.chatId, media);
-
-      // Update with actual WhatsApp message ID and status
-      message.waMessageId = result.id;
-      message.status = MessageStatus.SENT;
-      message.timestamp = result.timestamp;
-      await this.messageRepository.save(message);
-
-      return {
-        messageId: result.id,
-        timestamp: result.timestamp,
-      };
-    } catch (error) {
-      message.status = MessageStatus.FAILED;
-      await this.messageRepository.save(message);
-      throw error;
-    }
+    return sendAndTrack(message, this.messageRepository, () => engine.sendImageMessage(dto.chatId, media));
   }
 
   async sendVideo(sessionId: string, dto: SendMediaMessageDto): Promise<MessageResponseDto> {
     const engine = this.getEngine(sessionId);
     const media = this.buildMediaInput(dto);
 
-    // Save message as pending BEFORE sending
     const message = await this.saveOutgoingMessage(sessionId, {
       chatId: dto.chatId,
       body: dto.caption || '',
       type: 'video',
     });
 
-    try {
-      const result = await engine.sendVideoMessage(dto.chatId, media);
-
-      // Update with actual WhatsApp message ID and status
-      message.waMessageId = result.id;
-      message.status = MessageStatus.SENT;
-      message.timestamp = result.timestamp;
-      await this.messageRepository.save(message);
-
-      return {
-        messageId: result.id,
-        timestamp: result.timestamp,
-      };
-    } catch (error) {
-      message.status = MessageStatus.FAILED;
-      await this.messageRepository.save(message);
-      throw error;
-    }
+    return sendAndTrack(message, this.messageRepository, () => engine.sendVideoMessage(dto.chatId, media));
   }
 
   async sendAudio(sessionId: string, dto: SendMediaMessageDto): Promise<MessageResponseDto> {
     const engine = this.getEngine(sessionId);
     const media = this.buildMediaInput(dto);
 
-    // Save message as pending BEFORE sending
     const message = await this.saveOutgoingMessage(sessionId, {
       chatId: dto.chatId,
       type: 'audio',
     });
 
-    try {
-      const result = await engine.sendAudioMessage(dto.chatId, media);
-
-      // Update with actual WhatsApp message ID and status
-      message.waMessageId = result.id;
-      message.status = MessageStatus.SENT;
-      message.timestamp = result.timestamp;
-      await this.messageRepository.save(message);
-
-      return {
-        messageId: result.id,
-        timestamp: result.timestamp,
-      };
-    } catch (error) {
-      message.status = MessageStatus.FAILED;
-      await this.messageRepository.save(message);
-      throw error;
-    }
+    return sendAndTrack(message, this.messageRepository, () => engine.sendAudioMessage(dto.chatId, media));
   }
 
   async sendDocument(sessionId: string, dto: SendMediaMessageDto): Promise<MessageResponseDto> {
     const engine = this.getEngine(sessionId);
     const media = this.buildMediaInput(dto);
 
-    // Save message as pending BEFORE sending
     const message = await this.saveOutgoingMessage(sessionId, {
       chatId: dto.chatId,
       body: dto.filename || '',
       type: 'document',
     });
 
-    try {
-      const result = await engine.sendDocumentMessage(dto.chatId, media);
-
-      // Update with actual WhatsApp message ID and status
-      message.waMessageId = result.id;
-      message.status = MessageStatus.SENT;
-      message.timestamp = result.timestamp;
-      await this.messageRepository.save(message);
-
-      return {
-        messageId: result.id,
-        timestamp: result.timestamp,
-      };
-    } catch (error) {
-      message.status = MessageStatus.FAILED;
-      await this.messageRepository.save(message);
-      throw error;
-    }
+    return sendAndTrack(message, this.messageRepository, () => engine.sendDocumentMessage(dto.chatId, media));
   }
 
   /**
@@ -237,36 +166,20 @@ export class MessageService {
   ): Promise<MessageResponseDto> {
     const engine = this.getEngine(sessionId);
 
-    // Save message as pending BEFORE sending
     const message = await this.saveOutgoingMessage(sessionId, {
       chatId: dto.chatId,
       body: `📍 ${dto.description || 'Location'}`,
       type: 'location',
     });
 
-    try {
-      const result = await engine.sendLocationMessage(dto.chatId, {
+    return sendAndTrack(message, this.messageRepository, () =>
+      engine.sendLocationMessage(dto.chatId, {
         latitude: dto.latitude,
         longitude: dto.longitude,
         description: dto.description,
         address: dto.address,
-      });
-
-      // Update with actual WhatsApp message ID and status
-      message.waMessageId = result.id;
-      message.status = MessageStatus.SENT;
-      message.timestamp = result.timestamp;
-      await this.messageRepository.save(message);
-
-      return {
-        messageId: result.id,
-        timestamp: result.timestamp,
-      };
-    } catch (error) {
-      message.status = MessageStatus.FAILED;
-      await this.messageRepository.save(message);
-      throw error;
-    }
+      }),
+    );
   }
 
   async sendContact(
@@ -275,64 +188,30 @@ export class MessageService {
   ): Promise<MessageResponseDto> {
     const engine = this.getEngine(sessionId);
 
-    // Save message as pending BEFORE sending
     const message = await this.saveOutgoingMessage(sessionId, {
       chatId: dto.chatId,
       body: `📇 ${dto.contactName}`,
       type: 'contact',
     });
 
-    try {
-      const result = await engine.sendContactMessage(dto.chatId, {
+    return sendAndTrack(message, this.messageRepository, () =>
+      engine.sendContactMessage(dto.chatId, {
         name: dto.contactName,
         number: dto.contactNumber,
-      });
-
-      // Update with actual WhatsApp message ID and status
-      message.waMessageId = result.id;
-      message.status = MessageStatus.SENT;
-      message.timestamp = result.timestamp;
-      await this.messageRepository.save(message);
-
-      return {
-        messageId: result.id,
-        timestamp: result.timestamp,
-      };
-    } catch (error) {
-      message.status = MessageStatus.FAILED;
-      await this.messageRepository.save(message);
-      throw error;
-    }
+      }),
+    );
   }
 
   async sendSticker(sessionId: string, dto: SendMediaMessageDto): Promise<MessageResponseDto> {
     const engine = this.getEngine(sessionId);
     const media = this.buildMediaInput(dto);
 
-    // Save message as pending BEFORE sending
     const message = await this.saveOutgoingMessage(sessionId, {
       chatId: dto.chatId,
       type: 'sticker',
     });
 
-    try {
-      const result = await engine.sendStickerMessage(dto.chatId, media);
-
-      // Update with actual WhatsApp message ID and status
-      message.waMessageId = result.id;
-      message.status = MessageStatus.SENT;
-      message.timestamp = result.timestamp;
-      await this.messageRepository.save(message);
-
-      return {
-        messageId: result.id,
-        timestamp: result.timestamp,
-      };
-    } catch (error) {
-      message.status = MessageStatus.FAILED;
-      await this.messageRepository.save(message);
-      throw error;
-    }
+    return sendAndTrack(message, this.messageRepository, () => engine.sendStickerMessage(dto.chatId, media));
   }
 
   async reply(
@@ -341,31 +220,15 @@ export class MessageService {
   ): Promise<MessageResponseDto> {
     const engine = this.getEngine(sessionId);
 
-    // Save message as pending BEFORE sending
     const message = await this.saveOutgoingMessage(sessionId, {
       chatId: dto.chatId,
       body: dto.text,
       type: 'text',
     });
 
-    try {
-      const result = await engine.replyToMessage(dto.chatId, dto.quotedMessageId, dto.text);
-
-      // Update with actual WhatsApp message ID and status
-      message.waMessageId = result.id;
-      message.status = MessageStatus.SENT;
-      message.timestamp = result.timestamp;
-      await this.messageRepository.save(message);
-
-      return {
-        messageId: result.id,
-        timestamp: result.timestamp,
-      };
-    } catch (error) {
-      message.status = MessageStatus.FAILED;
-      await this.messageRepository.save(message);
-      throw error;
-    }
+    return sendAndTrack(message, this.messageRepository, () =>
+      engine.replyToMessage(dto.chatId, dto.quotedMessageId, dto.text),
+    );
   }
 
   async forward(
@@ -374,31 +237,15 @@ export class MessageService {
   ): Promise<MessageResponseDto> {
     const engine = this.getEngine(sessionId);
 
-    // Save message as pending BEFORE sending
     const message = await this.saveOutgoingMessage(sessionId, {
       chatId: dto.toChatId,
       body: '[Forwarded]',
       type: 'forward',
     });
 
-    try {
-      const result = await engine.forwardMessage(dto.fromChatId, dto.toChatId, dto.messageId);
-
-      // Update with actual WhatsApp message ID and status
-      message.waMessageId = result.id;
-      message.status = MessageStatus.SENT;
-      message.timestamp = result.timestamp;
-      await this.messageRepository.save(message);
-
-      return {
-        messageId: result.id,
-        timestamp: result.timestamp,
-      };
-    } catch (error) {
-      message.status = MessageStatus.FAILED;
-      await this.messageRepository.save(message);
-      throw error;
-    }
+    return sendAndTrack(message, this.messageRepository, () =>
+      engine.forwardMessage(dto.fromChatId, dto.toChatId, dto.messageId),
+    );
   }
 
   /**
@@ -467,11 +314,7 @@ export class MessageService {
   }
 
   private getEngine(sessionId: string) {
-    const engine = this.sessionService.getEngine(sessionId);
-    if (!engine) {
-      throw new BadRequestException(`Session '${sessionId}' is not active. Start the session first.`);
-    }
-    return engine;
+    return getActiveEngine(this.sessionService, sessionId);
   }
 
   private buildMediaInput(dto: SendMediaMessageDto): MediaInput {

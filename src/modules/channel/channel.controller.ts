@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Delete, Param, Body, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { SessionService } from '../session/session.service';
+import { getActiveEngine } from '../../common/utils';
 
 @ApiTags('channels')
 @Controller('sessions/:sessionId/channels')
@@ -8,11 +9,7 @@ export class ChannelController {
   constructor(private readonly sessionService: SessionService) {}
 
   private getEngine(sessionId: string) {
-    const engine = this.sessionService.getEngine(sessionId);
-    if (!engine) {
-      throw new Error('Session is not started');
-    }
-    return engine;
+    return getActiveEngine(this.sessionService, sessionId);
   }
 
   @Get()
